@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Order Lookup</title>
+  <style>
+    body { font-family: sans-serif; margin: 40px; }
+    input { width: 400px; padding: 8px; }
+    button { padding: 8px 14px; }
+    pre { background: #f5f5f5; padding: 12px; }
+  </style>
+  </head>
+  <body>
+    <h1>Find Order</h1>
+    <input id="oid" placeholder="order_uid" />
+    <button onclick="go()">Get</button>
+    <pre id="out"></pre>
+    <script>
+      async function go() {
+        const id = document.getElementById('oid').value.trim();
+        const out = document.getElementById('out');
+        if (!id) { out.textContent = 'empty id'; return; }
+        try {
+          const res = await fetch('/order/' + encodeURIComponent(id));
+          const txt = await res.text();
+          out.textContent = txt;
+        } catch (e) { out.textContent = String(e); }
+      }
+    </script>
+  </body>
+  </html>
+
+

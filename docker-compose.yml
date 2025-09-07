@@ -1,0 +1,43 @@
+version: "3.9"
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: l0_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  redpanda:
+    image: redpandadata/redpanda:v24.2.10
+    command:
+      - redpanda start --overprovisioned --smp 1 --memory 1G --reserve-memory 0M --node-id 0 --check=false
+    ports:
+      - "9092:9092"
+    environment:
+      - REDPANDA_AUTO_CREATE_TOPICS=true
+
+  app:
+    build: .
+    depends_on:
+      - postgres
+      - redpanda
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: l0_db
+      KAFKA_BROKERS: redpanda:9092
+      KAFKA_TOPIC: orders
+      KAFKA_GROUP: l0-group
+    ports:
+      - "8081:8081"
+
+volumes:
+  pgdata: {}
+
+
