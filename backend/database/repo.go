@@ -2,13 +2,17 @@ package database
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
 
 	appErr "l0/backend/errors"
 
 	"github.com/jackc/pgx/v5"
 )
 
+// EnsureSchema создаёт таблицы и выполняет первичное наполнение тестовым заказом,
+// если таблица orders пуста. Источник данных — переменная SEED_ORDER_JSON или файл backend/model.json.
 func EnsureSchema(ctx context.Context, db *DB) error {
 	_, err := db.Pool.Exec(ctx, `
 		CREATE TABLE IF NOT EXISTS orders (
@@ -16,7 +20,40 @@ func EnsureSchema(ctx context.Context, db *DB) error {
 			data JSONB NOT NULL
 		);
 	`)
-	return err
+	if err != nil {
+		return err
+	}
+
+	// Проверяем, пуста ли таблица
+	var cnt int
+	if err := db.Pool.QueryRow(ctx, `SELECT COUNT(1) FROM orders`).Scan(&cnt); err != nil {
+		return err
+	}
+	if cnt > 0 {
+		return nil
+	}
+
+	// Сначала пробуем данные из SEED_ORDER_JSON
+	if seed := os.Getenv("SEED_ORDER_JSON"); seed != "" {
+		var m map[string]any
+		if json.Unmarshal([]byte(seed), &m) == nil {
+			if id, _ := m["order_uid"].(string); id != "" {
+				_ = SaveOrderJSON(ctx, db, id, []byte(seed))
+			}
+		}
+		return nil
+	}
+
+	// Затем пробуем файл backend/model.json
+	if fileB, err := os.ReadFile("backend/model.json"); err == nil {
+		var m map[string]any
+		if json.Unmarshal(fileB, &m) == nil {
+			if id, _ := m["order_uid"].(string); id != "" {
+				_ = SaveOrderJSON(ctx, db, id, fileB)
+			}
+		}
+	}
+	return nil
 }
 
 func SaveOrderJSON(ctx context.Context, db *DB, orderUID string, jsonBytes []byte) error {

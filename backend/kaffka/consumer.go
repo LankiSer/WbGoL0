@@ -12,6 +12,7 @@ import (
 	"github.com/segmentio/kafka-go"
 )
 
+// ConsumeJSON валидирует входной JSON, сохраняет его в БД и обновляет кэш
 func ConsumeJSON(ctx context.Context, db *database.DB, raw []byte, cacheSet func(string, []byte)) error {
 	var tmp map[string]any
 	if err := json.Unmarshal(raw, &tmp); err != nil {
@@ -28,6 +29,7 @@ func ConsumeJSON(ctx context.Context, db *database.DB, raw []byte, cacheSet func
 	return nil
 }
 
+// RunConsumer запускает консьюмера Kafka и передаёт сообщения в обработчик
 func RunConsumer(ctx context.Context, brokersCSV, topic, groupID string, handler func([]byte) error) error {
 	brokers := strings.Split(brokersCSV, ",")
 	r := kafka.NewReader(kafka.ReaderConfig{

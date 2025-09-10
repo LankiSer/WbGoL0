@@ -9,10 +9,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+// DB обёртка над пулом подключений
 type DB struct {
 	Pool *pgxpool.Pool
 }
 
+// Connect устанавливает соединение с PostgreSQL, используя переменные окружения
 func Connect() (*DB, error) {
 	dsn := fmt.Sprintf("postgres://%s:%s@%s:%s/%s?sslmode=disable",
 		getEnv("DB_USER", "postgres"),
@@ -34,10 +36,12 @@ func Connect() (*DB, error) {
 	return &DB{Pool: pool}, nil
 }
 
+// Close корректно закрывает пул подключений
 func (db *DB) Close() {
 	db.Pool.Close()
 }
 
+// getEnv читает переменную окружения с значением по умолчанию
 func getEnv(key, defaultValue string) string {
 	if value := os.Getenv(key); value != "" {
 		return value

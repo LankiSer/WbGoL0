@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"log"
 	"net/http"
 	"os"
@@ -14,6 +13,7 @@ import (
 )
 
 func main() {
+	// Подключаемся к базе данных
 	db, err := database.Connect()
 	if err != nil {
 		log.Fatal(err)
@@ -21,36 +21,29 @@ func main() {
 	defer db.Close()
 
 	ctx := context.Background()
+	// Обеспечиваем наличие схемы и выполняем сидирование тестового заказа (если таблица пуста)
 	if err := database.EnsureSchema(ctx, db); err != nil {
 		log.Fatal(err)
 	}
 
+	// Инициализируем кэш и загружаем все заказы из БД
 	c := cache.New()
 	all, err := database.LoadAllOrdersJSON(ctx, db)
 	if err == nil {
 		c.BulkSet(all)
 	}
 
+	// HTTP маршруты: получение заказа и статика
 	mux := http.NewServeMux()
 	mux.Handle("/order/", handlers.GetOrderHandler(c))
 	mux.Handle("/", http.FileServer(http.Dir("backend/static")))
 
-	if seed := os.Getenv("SEED_ORDER_JSON"); seed != "" {
-		b := []byte(seed)
-		var m map[string]any
-		if json.Unmarshal(b, &m) == nil {
-			id, _ := m["order_uid"].(string)
-			if id != "" {
-				_ = database.SaveOrderJSON(ctx, db, id, b)
-				c.Set(id, b)
-			}
-		}
-	}
-
+	// Запуск HTTP сервера
 	addr := ":8081"
 	log.Println("http on", addr)
 	go func() { log.Fatal(http.ListenAndServe(addr, mux)) }()
 
+	// Запуск Kafka-консьюмера, если заданы настройки
 	brokers := os.Getenv("KAFKA_BROKERS")
 	topic := os.Getenv("KAFKA_TOPIC")
 	group := os.Getenv("KAFKA_GROUP")

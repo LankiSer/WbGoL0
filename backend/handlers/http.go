@@ -8,16 +8,19 @@ import (
 	appErr "l0/backend/errors"
 )
 
+// OrderGetter — интерфейс для получения заказа из кэша
 type OrderGetter interface {
 	Get(id string) ([]byte, bool)
 }
 
+// writeJSON пишет JSON-ответ с кодом статуса
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(v)
 }
 
+// GetOrderHandler возвращает обработчик, который отдаёт заказ по ID из URL
 func GetOrderHandler(getter OrderGetter) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id := strings.TrimSpace(strings.TrimPrefix(r.URL.Path, "/order/"))
